@@ -1,0 +1,113 @@
+{
+  "target": "carenavigator",
+  "metaName": "CareNavigator",
+  "generated": "2026-07-09T02:39:59.472Z",
+  "ecosystems": [
+    "npm"
+  ],
+  "componentCount": 1,
+  "internalEdgeCount": 0,
+  "externalDepCount": 12,
+  "nodes": [
+    {
+      "name": "care-navigator",
+      "version": "0.1.0",
+      "description": "AI Health Education Platform - Teaching consumers to use AI for health management",
+      "manifest": "package.json",
+      "deps": [
+        "@huggingface/transformers",
+        "@nestjs/common",
+        "@nestjs/core",
+        "@nestjs/platform-express",
+        "@nestjs/swagger",
+        "@ruvector/node",
+        "class-transformer",
+        "class-validator",
+        "reflect-metadata",
+        "ruvector-core-darwin-arm64",
+        "rxjs",
+        "uuid"
+      ],
+      "ecosystem": "npm"
+    }
+  ],
+  "internalEdges": [],
+  "externalDeps": {
+    "care-navigator": [
+      {
+        "name": "@huggingface/transformers",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "@nestjs/common",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "@nestjs/core",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "@nestjs/platform-express",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "@nestjs/swagger",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "@ruvector/node",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "class-transformer",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "class-validator",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "reflect-metadata",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "ruvector-core-darwin-arm64",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "rxjs",
+        "req": "*",
+        "kind": "normal"
+      },
+      {
+        "name": "uuid",
+        "req": "*",
+        "kind": "normal"
+      }
+    ]
+  },
+  "externalDepNames": [
+    "@huggingface/transformers",
+    "@nestjs/common",
+    "@nestjs/core",
+    "@nestjs/platform-express",
+    "@nestjs/swagger",
+    "@ruvector/node",
+    "class-transformer",
+    "class-validator",
+    "reflect-metadata",
+    "ruvector-core-darwin-arm64",
+    "rxjs",
+    "uuid"
+  ]
+}

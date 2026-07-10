@@ -1,6 +1,6 @@
 <div align="center">
 
-# explainmyrepo
+# Repo-Explainer
 
 ### Point it at any GitHub repo. Get back an explainer a stranger — and their AI — actually understands.
 

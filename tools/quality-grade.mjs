@@ -15,7 +15,7 @@
 //       mandatory #how-it-works block. Present/absent is decided HERE, in the DOM — the
 //       vision model is never asked "is it there?", only "does it read clearly?".
 //
-//   (2) CRAFT + SUBSTANCE — the GPT-4o vision grade against the VERBATIM Gate A/B
+//   (2) CRAFT + SUBSTANCE — the GPT-5.5 vision grade against the VERBATIM Gate A/B
 //       rubric (A1..A5 substance + B1..B5 anti-slop, each 0–100), graded from a few
 //       FULL-RESOLUTION, viewport-height SECTION CROPS (hero · what-it-is · how-it-works
 //       · get-started · the-pack), NOT one giant full-page screenshot downscaled into
@@ -36,7 +36,7 @@
 //
 // Usage: node tools/quality-grade.mjs <build-dir>
 //   env: OPENAI_API_KEY            (required — without it the page CANNOT be graded)
-//        QUALITY_VISION_MODEL      (optional, default "gpt-4o")
+//        QUALITY_VISION_MODEL      (optional, default "gpt-5.5")
 //        OPENAI_BASE_URL           (optional, default "https://api.openai.com/v1")
 
 import fs from 'node:fs';
@@ -746,7 +746,7 @@ async function main() {
   // --- SECRET from env (never from build.json). No key → CANNOT evaluate → loud. ---
   const apiKey = loadOpenAiKey();
   if (!apiKey) return emit(false, {}, 'no OpenAI key found (set OPENAI_API_KEY / OPEN_AI_KEY in the environment or repo-root .env) — the page cannot be graded; refusing to emit a silent PASS');
-  const model = process.env.QUALITY_VISION_MODEL || 'gpt-5.5'; // latest vision model, VERIFIED live via GET /v1/models 2026-06-29 (gpt-4o is deprecated; never assume from training data)
+  const model = process.env.QUALITY_VISION_MODEL || 'gpt-5.5'; // latest vision model, VERIFIED live via GET /v1/models 2026-07-08 (gpt-4o is deprecated; never assume from training data)
   const baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
 
   // --- INV-20 UnexplainedAcronymZero (ADR-0006 D3) — deterministic, BEFORE the vision pass. ---

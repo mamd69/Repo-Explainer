@@ -30,6 +30,11 @@ agentdb.rvf.lock
 kb/models-cache/
 explainer-builds/
 
+# SONA-Trader source is a separate LOCAL repo (workspace sibling), never vendored here.
+# Ignore any copy that lands inside this repo so private source can't be committed by accident.
+/SONA-Trader-2/
+SONA-Trader*/
+
 # heavy regenerable studio media (NotebookLM-style audio/video overviews) — keep images, not these
 *.m4a
 *.mp4

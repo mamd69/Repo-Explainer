@@ -12,6 +12,12 @@
 //            top-level buildId (set first, here); the working tree at <build-dir>/repo/
 //   stdout : exactly ONE JSON result object; all diagnostics go to stderr; exit 0 iff ok:true.
 //
+// LOCAL-SOURCE mode (zero network): set EXPLAINER_SOURCE_DIR=<path to a local git root> and this
+// tool exports that checkout's TRACKED tree at HEAD (`git archive`) instead of cloning. Two guards
+// are mandatory there: (1) the path must BE a git root — `git -C` silently walks UP to an ancestor
+// repo otherwise, so a wrapper folder under $HOME can archive the home repo; (2) its `origin` must
+// resolve to the submitted owner/name (INV-21). Both failures are loud, before any file is written.
+//
 // PURE: reads only repo.url (its declared slice) + the env token; writes only the repo slot +
 // buildId + its own working tree. FAIL LOUD: any failure exits non-zero with a clear reason and
 // never writes a placeholder / partial clone past an error (tools/CONTRACT.md §b·6, INV-04).
@@ -71,6 +77,80 @@ function defaultBranchFromSymref(lsRemoteStdout) {
   return m ? m[1] : null;
 }
 
+// ---------- shared tail: merge ONLY the repo slot (+ buildId) and emit the uniform result ----------
+function finishRepoSlot({ ctx, buildJsonPath, url, owner, name, isPrivate, defaultBranch, dest, sourceMode }) {
+  const repoSlot = { url, owner, name, slug: name, private: isPrivate, defaultBranch, clonePath: dest, reachable: true, sourceMode };
+  ctx.buildId = ctx.buildId || randomUUID();   // correlation + idempotency key; set first (clone-repo)
+  ctx.repo = { ...(ctx.repo || {}), ...repoSlot };
+  try { fs.writeFileSync(buildJsonPath, JSON.stringify(ctx, null, 2) + '\n'); }
+  catch (e) { fail(`could not write build.json: ${e.message}`); }
+  console.error(`[clone-repo] OK ${owner}/${name} (${defaultBranch}${isPrivate ? ', private' : ', public'}, ${sourceMode}) -> ${dest}`);
+  done({ slot: 'repo', buildId: ctx.buildId, repo: repoSlot, clonePath: dest });
+}
+
+// ---------- local-source helpers ----------
+// Normalise any remote form (https, .git suffix, scp-like git@host:owner/name) down to "owner/name".
+function remoteSlug(remoteUrl) {
+  const p = parseRepoUrl(remoteUrl);
+  return p ? `${p.owner}/${p.name}`.toLowerCase() : null;
+}
+const realOrResolve = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+
+// EXPLAINER_SOURCE_DIR: export a LOCAL checkout instead of cloning. Never returns on failure.
+function localSourceStation({ ctx, buildJsonPath, buildDirAbs, url, owner, name, sourceDir }) {
+  const srcAbs = path.resolve(sourceDir);
+  if (!fs.existsSync(srcAbs)) fail(`EXPLAINER_SOURCE_DIR does not exist: ${srcAbs}`);
+
+  // GUARD 1 — GIT-ROOT. `git -C <dir>` walks UP the tree until it finds a .git, so a non-repo
+  // folder silently resolves to an ancestor repo (a $HOME repo will happily archive your home
+  // directory, secrets included — hit live 2026-07-08). The toplevel MUST be the dir itself.
+  const top = runGit(['-C', srcAbs, 'rev-parse', '--show-toplevel']);
+  if (!top.ok) fail(`EXPLAINER_SOURCE_DIR is not inside a git repository: ${srcAbs} (git: ${top.stderr || `exit ${top.code}`})`);
+  const resolvedTop = top.stdout.trim();
+  if (realOrResolve(resolvedTop) !== realOrResolve(srcAbs)) {
+    fail(`SOURCE-DIR GUARD: ${srcAbs} is NOT a git root — git resolved up to ${resolvedTop}. Point EXPLAINER_SOURCE_DIR at the repository itself, never a wrapper folder; an ancestor repo would be archived instead.`);
+  }
+
+  // GUARD 2 — SOURCE-IDENTITY (INV-21). The local checkout must BE the submitted repo.
+  const remote = runGit(['-C', srcAbs, 'remote', 'get-url', 'origin']);
+  if (!remote.ok) fail(`SOURCE-IDENTITY (INV-21): ${srcAbs} has no 'origin' remote, so it cannot be proven to be ${owner}/${name}. Add the remote, or omit EXPLAINER_SOURCE_DIR to clone normally.`);
+  const localSlug = remoteSlug(remote.stdout.trim());
+  if (!localSlug) fail(`SOURCE-IDENTITY (INV-21): could not parse the origin remote "${remote.stdout.trim()}" of ${srcAbs}`);
+  if (localSlug !== `${owner}/${name}`.toLowerCase()) {
+    fail(`SOURCE-IDENTITY VIOLATION (INV-21): ${srcAbs} is ${localSlug} but this build was submitted for ${owner}/${name}. The submitted repo is the only permitted source — never substitute a similar-looking repo.`);
+  }
+
+  const head = runGit(['-C', srcAbs, 'rev-parse', 'HEAD']);
+  if (!head.ok) fail(`EXPLAINER_SOURCE_DIR has no commits (no HEAD): ${srcAbs}`);
+
+  const dest = path.join(buildDirAbs, 'repo');
+  try { fs.rmSync(dest, { recursive: true, force: true }); }
+  catch (e) { fail(`could not clear prior source at ${dest}: ${e.message}`); }
+  fs.mkdirSync(dest, { recursive: true });
+
+  // Export ONLY git-TRACKED files at HEAD: no .git, no build artefacts, no network. `-o <file>`
+  // (not a stdout pipe) so a large tree can never overflow a child-process buffer.
+  const tarPath = path.join(os.tmpdir(), `explainer-src-${randomUUID()}.tar`);
+  const archived = runGit(['-C', srcAbs, 'archive', '--format=tar', '-o', tarPath, 'HEAD'], { capture: false, timeout: 600000 });
+  if (!archived.ok) { fs.rmSync(tarPath, { force: true }); fail(`git archive failed for ${srcAbs}: ${archived.stderr || `exit ${archived.code}`}`); }
+  try { execFileSync('tar', ['-x', '-f', tarPath, '-C', dest], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 600000 }); }
+  catch (e) { fs.rmSync(tarPath, { force: true }); fail(`could not extract the source archive into ${dest}: ${e.stderr ? e.stderr.toString().trim() : e.message}`); }
+  fs.rmSync(tarPath, { force: true });
+
+  if (!fs.readdirSync(dest).length) fail(`the exported tree at ${dest} is empty — refusing to build an explainer of nothing`);
+
+  const branch = runGit(['-C', srcAbs, 'rev-parse', '--abbrev-ref', 'HEAD']);
+  const defaultBranch = branch.ok ? branch.stdout.trim() : null;
+  if (!defaultBranch) fail(`exported ${srcAbs} but could not determine its current branch`);
+
+  // No network probe ran, so public/private is genuinely UNKNOWN here. FAIL SAFE: assume private
+  // unless build.json already asserted otherwise — a wrong "public" would green-light a publish.
+  const isPrivate = typeof ctx?.repo?.private === 'boolean' ? ctx.repo.private : true;
+
+  console.error(`[clone-repo] LOCAL source ${srcAbs} (${localSlug}, ${defaultBranch}) -> ${dest} — no network`);
+  finishRepoSlot({ ctx, buildJsonPath, url, owner, name, isPrivate, defaultBranch, dest, sourceMode: 'local' });
+}
+
 function main() {
   const buildDir = process.argv[2];
   if (!buildDir) fail('usage: node tools/clone-repo.mjs <build-dir>  (missing build dir argument)');
@@ -96,6 +176,10 @@ function main() {
   if (pinned && `${owner}/${name}`.toLowerCase() !== pinned) {
     fail(`SOURCE-IDENTITY VIOLATION (INV-21): build.json repo.url is ${owner}/${name} but this build was submitted for ${pinned}. The submitted repo is the only permitted source — never substitute a similar-looking repo.`);
   }
+
+  // ---- LOCAL-SOURCE mode: export a local checkout, no network, both guards enforced ----
+  const sourceDir = (process.env.EXPLAINER_SOURCE_DIR || '').trim();
+  if (sourceDir) { localSourceStation({ ctx, buildJsonPath, buildDirAbs, url, owner, name, sourceDir }); return; }
 
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
   const base = `https://${host}/`;
@@ -154,23 +238,7 @@ function main() {
   if (!defaultBranch) fail('cloned successfully but could not determine the default branch');
 
   // ---- merge ONLY the repo slot (+ buildId, set first here) ----
-  const repoSlot = {
-    url,
-    owner,
-    name,
-    slug: name,
-    private: isPrivate,
-    defaultBranch,
-    clonePath: dest,
-    reachable: true,
-  };
-  ctx.buildId = ctx.buildId || randomUUID();   // correlation + idempotency key; set first (clone-repo)
-  ctx.repo = { ...(ctx.repo || {}), ...repoSlot };
-  try { fs.writeFileSync(buildJsonPath, JSON.stringify(ctx, null, 2) + '\n'); }
-  catch (e) { fail(`could not write build.json: ${e.message}`); }
-
-  console.error(`[clone-repo] OK ${owner}/${name} (${defaultBranch}${isPrivate ? ', private' : ', public'}) -> ${dest}`);
-  done({ slot: 'repo', buildId: ctx.buildId, repo: repoSlot, clonePath: dest });
+  finishRepoSlot({ ctx, buildJsonPath, url, owner, name, isPrivate, defaultBranch, dest, sourceMode: 'clone' });
 }
 
 main();

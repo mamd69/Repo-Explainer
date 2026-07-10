@@ -115,6 +115,53 @@ function safeCssValue(v, knob) {
   }
   return val;
 }
+// ── CTA legibility: derive --on-accent from the ACTUAL button fill (WCAG AA) ───────────────────
+// The skeleton hard-codes `--on-accent: #0a0a12` (near-black), but the per-repo theme overrides
+// `--accent` / `--spectrum` freely. A dark accent therefore paints near-black text on a near-black
+// button: invisible CTA labels (observed live on the sona-trader build, 2026-07-08). Never trust a
+// fixed default against a brain-chosen fill — measure the contrast and pick the legible ink.
+const ON_ACCENT_DARK = '#0a0a12';
+const ON_ACCENT_LIGHT = '#f7f8fc';
+const AA_CONTRAST = 4.5;                    // WCAG AA for normal-weight label text
+
+function parseColor(v) {
+  if (!v) return null;
+  const s = String(v).trim();
+  const hex = s.match(/^#?([0-9a-f]{3,8})$/i) || s.match(/#([0-9a-f]{3,8})\b/i);
+  if (hex) {
+    let h = hex[1];
+    if (h.length === 3 || h.length === 4) h = h.slice(0, 3).split('').map((c) => c + c).join('');
+    if (h.length >= 6) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    return null;
+  }
+  const rgb = s.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
+}
+// A gradient carries several stops; the label must stay readable over EVERY one of them.
+function parseColors(v) {
+  if (!v) return [];
+  const s = String(v);
+  const found = [...(s.match(/#[0-9a-f]{3,8}\b/gi) || []), ...(s.match(/rgba?\([^)]*\)/gi) || [])];
+  return found.map(parseColor).filter(Boolean);
+}
+const srgb = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const luminance = (rgb) => { const [r, g, b] = rgb.map(srgb); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+function contrast(a, b) {
+  const [l1, l2] = [luminance(a), luminance(b)];
+  const [hi, lo] = l1 >= l2 ? [l1, l2] : [l2, l1];
+  return (hi + 0.05) / (lo + 0.05);
+}
+// Pick the ink whose WORST-CASE contrast across all fill stops is highest.
+function bestOnAccent(fills) {
+  let best = ON_ACCENT_DARK, bestMin = -1;
+  for (const cand of [ON_ACCENT_DARK, ON_ACCENT_LIGHT]) {
+    const rgb = parseColor(cand);
+    const min = Math.min(...fills.map((f) => contrast(f, rgb)));
+    if (min > bestMin) { bestMin = min; best = cand; }
+  }
+  return { color: best, minRatio: bestMin };
+}
+
 function buildTheme(concept) {
   const palette = reqObj(concept.palette, 'concept.palette');
   const decls = [];
@@ -128,6 +175,26 @@ function buildTheme(concept) {
     tokensUsed.push(`--${k}`);
   }
   if (!tokensUsed.includes('--accent')) throw new Error("concept.palette must define 'accent' (the cohesion anchor)");
+
+  // `.cta` paints its label with --on-accent over --spectrum (falling back to --accent). Derive the
+  // ink from whichever of those the theme actually set; refuse to ship a sub-AA explicit choice.
+  const get = (t) => (decls.find(([k]) => k === t) || [])[1];
+  let fillSrc = get('--spectrum');
+  let fills = parseColors(fillSrc);
+  if (!fills.length) { fillSrc = get('--accent'); fills = parseColors(fillSrc); }
+  if (fills.length) {
+    const { color: want, minRatio } = bestOnAccent(fills);
+    const explicit = get('--on-accent');
+    const explicitRgb = parseColor(explicit);
+    const explicitMin = explicitRgb ? Math.min(...fills.map((f) => contrast(f, explicitRgb))) : null;
+    if (!explicit) {
+      decls.push(['--on-accent', want]); tokensUsed.push('--on-accent');
+      process.stderr.write(`assemble-page: derived --on-accent ${want} for fill ${fillSrc} (${minRatio.toFixed(2)}:1)\n`);
+    } else if (explicitMin !== null && explicitMin < AA_CONTRAST) {
+      for (const d of decls) if (d[0] === '--on-accent') d[1] = want;
+      process.stderr.write(`assemble-page: concept.palette['on-accent']=${explicit} is only ${explicitMin.toFixed(2)}:1 on ${fillSrc} (below AA ${AA_CONTRAST}) — overriding with ${want} (${minRatio.toFixed(2)}:1)\n`);
+    }
+  }
 
   const tp = concept.typePersonality;
   let fontHref = null;
@@ -245,7 +312,30 @@ function main() {
   // --- theme + stylesheet (design-system base + per-repo theme override) ---
   const theme = buildTheme(concept);
   const dsCss = fs.readFileSync(DS_CSS, 'utf8');
-  fs.writeFileSync(path.join(siteDir, 'styles.css'), `${dsCss}\n\n${theme.css}\n`);
+const recipeFixups = `
+/* Station-7 readability fixups: screenshots should judge content, not a nav overlay. */
+.site-head { position: static; }
+pre.code-block { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.code-block code { white-space: pre-wrap; }
+.cta {
+  background: var(--spectrum, var(--accent));
+  color: var(--on-accent, #07100c);
+}
+.cta:hover {
+  color: var(--on-accent, #07100c);
+}
+.cta.ghost {
+  background: rgba(255,255,255,0.04);
+  color: var(--ink);
+}
+.cta.ghost:hover {
+  color: var(--accent-2);
+}
+.dl-cta .cta {
+  color: var(--on-accent, #07100c);
+}
+`;
+  fs.writeFileSync(path.join(siteDir, 'styles.css'), `${dsCss}\n\n${theme.css}\n\n${recipeFixups}\n`);
 
   // --- copy mandatory + optional visual assets (fail loud on a declared-but-broken file) ---
   const heroFile = copyAsset(reqStr(visuals.hero?.file, 'visuals.hero.file'), buildDir, siteAssets, 'hero image');
@@ -320,7 +410,7 @@ function main() {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(seoTitle)}</title>
   <meta name="description" content="${esc(seoDesc)}">
-  <meta name="author" content="Independent explainer for ${esc(owner)}'s ${esc(repoName)} — built by Stuart Kerr at ISOvision.ai">
+  <meta name="author" content="Independent explainer for ${esc(owner)}'s ${esc(repoName)} — built by Mark Allen using Stuart Kerr's Repo-explainer">
   <link rel="canonical" href="${esc(canonical)}">${themeColor}
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(seoTitle)}">
@@ -364,7 +454,7 @@ ${jsonLdScript}
         <a href="#how-it-works">How it works</a>
         <a href="#use-cases">Use cases</a>
         <a href="#get-started">Get started</a>
-        <a href="#the-pack">AI pack</a>
+        <a href="#the-pack">Knowledge pack</a>
         <a href="${esc(repoUrl)}" target="_blank" rel="noopener">GitHub &#8599;</a>
       </nav>
     </div>
@@ -528,17 +618,17 @@ ${jsonLdScript}
     `<a class="dropzone" href="${esc(packZip)}" download><span class="dz-icon" aria-hidden="true">&darr;</span><strong>Give your AI the same understanding</strong><span class="dz-hint">${esc(packZip)}</span></a>`,
   ].filter(Boolean).join('\n      ')));
 
-  // ── mandated ISOvision attribution + CTA footer (verbatim per design-system §16b) ─────────────
+  // ── mandated attribution + CTA footer ─────────────────────────────────────
   const footer = `
   <footer class="explainer-footer" role="contentinfo">
     <div class="wrap explainer-footer-inner">
       <p class="ef-credit">
-        Explainer page created by <strong><a href="https://stuart-kerr-card.netlify.app" rel="author noopener" target="_blank">Stuart Kerr</a></strong> at
-        <a href="https://isovision.ai" rel="noopener" target="_blank">ISOvision</a>
+        Built by <strong>Mark Allen</strong> using
+        <strong>Stuart Kerr's Repo-explainer</strong>
       </p>
-      <a class="ef-cta" href="https://explainmyrepo.isovision.ai" target="_blank" rel="noopener">
-        <span class="ef-cta-lead">Would you like your own repo explainer page?</span>
-        <strong>Generate one here</strong>
+      <a class="ef-cta" href="https://repoexplainer.isovision.ai" target="_blank" rel="noopener">
+        <span class="ef-cta-lead">Want an explainer for your own repo?</span>
+        <strong>Create one</strong>
         <span class="ef-arrow" aria-hidden="true">&rarr;</span>
       </a>
     </div>

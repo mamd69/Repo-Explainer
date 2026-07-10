@@ -1,0 +1,228 @@
+{
+  "target": "carenavigator",
+  "metaName": "CareNavigator",
+  "generated": "2026-07-09T02:39:59.534Z",
+  "workspace": {
+    "kind": "npm",
+    "members": []
+  },
+  "components": [
+    {
+      "name": "care-navigator",
+      "path": "",
+      "kind": "package",
+      "description": "AI Health Education Platform - Teaching consumers to use AI for health management",
+      "scripts": {
+        "build": "nest build",
+        "start": "nest start",
+        "start:dev": "nest start --watch",
+        "start:prod": "node dist/main",
+        "test": "jest",
+        "test:watch": "jest --watch",
+        "test:cov": "jest --coverage",
+        "test:e2e": "jest --config ./tests/jest-e2e.json",
+        "lint": "eslint \"{src,tests}/**/*.ts\" --fix",
+        "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+        "export-kb-tree": "ts-node scripts/export-kb-tree.ts",
+        "build-kb-inputs": "ts-node --transpile-only scripts/build-kb-inputs.ts",
+        "seed:full": "npm run seed && npm run export-kb-tree"
+      },
+      "bins": [],
+      "deps": [
+        "@huggingface/transformers",
+        "@nestjs/common",
+        "@nestjs/core",
+        "@nestjs/platform-express",
+        "@nestjs/swagger",
+        "@ruvector/node",
+        "class-transformer",
+        "class-validator",
+        "reflect-metadata",
+        "ruvector-core-darwin-arm64",
+        "rxjs",
+        "uuid"
+      ]
+    }
+  ],
+  "binaries": [],
+  "commands": [
+    {
+      "cmd": "npm run build",
+      "raw": "nest build",
+      "category": "build",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run start",
+      "raw": "nest start",
+      "category": "run",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run start:dev",
+      "raw": "nest start --watch",
+      "category": "run",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run start:prod",
+      "raw": "node dist/main",
+      "category": "run",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run test",
+      "raw": "jest",
+      "category": "test",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run test:watch",
+      "raw": "jest --watch",
+      "category": "test",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run test:cov",
+      "raw": "jest --coverage",
+      "category": "test",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run test:e2e",
+      "raw": "jest --config ./tests/jest-e2e.json",
+      "category": "test",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run lint",
+      "raw": "eslint \"{src,tests}/**/*.ts\" --fix",
+      "category": "other",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run format",
+      "raw": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+      "category": "other",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run export-kb-tree",
+      "raw": "ts-node scripts/export-kb-tree.ts",
+      "category": "other",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run build-kb-inputs",
+      "raw": "ts-node --transpile-only scripts/build-kb-inputs.ts",
+      "category": "build",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run seed:full",
+      "raw": "npm run seed && npm run export-kb-tree",
+      "category": "run",
+      "source": "package.json",
+      "note": null
+    },
+    {
+      "cmd": "npm run build",
+      "category": "build",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npm test",
+      "category": "test",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npm run lint",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest swarm init --topology hierarchical --max-agents 8 --strategy specialized",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest init --wizard",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest agent spawn -t coder --name my-coder",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest swarm init --v3-mode",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest memory search --query \"authentication patterns\"",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest doctor --fix",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest memory store --key \"pattern-auth\" --value \"JWT with refresh\" --namespace patterns",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "node .claude/helpers/auto-memory-hook.mjs import-all",
+      "category": "other",
+      "source": "CLAUDE.md",
+      "note": null
+    },
+    {
+      "cmd": "npx @claude-flow/cli@latest daemon start",
+      "category": "run",
+      "source": "CLAUDE.md",
+      "note": null
+    }
+  ],
+  "install": [],
+  "quickstart": [
+    "npm run start",
+    "npm run start:dev",
+    "npm run start:prod",
+    "npm run seed:full",
+    "npm run lint",
+    "npx @claude-flow/cli@latest swarm init --topology hierarchical --max-agents 8 --strategy specialized",
+    "npx @claude-flow/cli@latest init --wizard",
+    "npx @claude-flow/cli@latest agent spawn -t coder --name my-coder",
+    "npx @claude-flow/cli@latest swarm init --v3-mode",
+    "npx @claude-flow/cli@latest memory search --query \"authentication patterns\"",
+    "npx @claude-flow/cli@latest doctor --fix",
+    "npx @claude-flow/cli@latest memory store --key \"pattern-auth\" --value \"JWT with refresh\" --namespace patterns"
+  ]
+}

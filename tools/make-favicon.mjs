@@ -86,7 +86,47 @@ function mergeFavicon(buildDir, slot) {
   fs.writeFileSync(bj, JSON.stringify(ctx, null, 2) + '\n');
 }
 
-function main() {
+function icoFromPngs(items) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(items.length, 4);
+  const entries = Buffer.alloc(16 * items.length);
+  let offset = 6 + entries.length;
+  items.forEach((item, i) => {
+    const n = item.size >= 256 ? 0 : item.size;
+    const o = i * 16;
+    entries[o] = n;
+    entries[o + 1] = n;
+    entries[o + 2] = 0;
+    entries[o + 3] = 0;
+    entries.writeUInt16LE(1, o + 4);
+    entries.writeUInt16LE(32, o + 6);
+    entries.writeUInt32LE(item.buf.length, o + 8);
+    entries.writeUInt32LE(offset, o + 12);
+    offset += item.buf.length;
+  });
+  return Buffer.concat([header, entries, ...items.map((item) => item.buf)]);
+}
+
+async function sharpFallback(hero, assets, bg) {
+  const { default: sharp } = await import('sharp');
+  const pngs = [];
+  for (const n of ICON_SIZES) {
+    const out = path.join(assets, `favicon-${n}.png`);
+    const buf = await sharp(hero).resize(n, n, { fit: 'cover', position: 'centre' }).png().toBuffer();
+    fs.writeFileSync(out, buf);
+    if ([16, 32, 48].includes(n)) pngs.push({ size: n, buf });
+  }
+  await sharp(hero)
+    .resize(180, 180, { fit: 'cover', position: 'centre' })
+    .flatten({ background: bg || '#ffffff' })
+    .png()
+    .toFile(path.join(assets, 'apple-touch-icon.png'));
+  fs.writeFileSync(path.join(assets, 'favicon.ico'), icoFromPngs(pngs));
+}
+
+async function main() {
   const buildDir = process.argv[2];
   if (!buildDir) {
     emit({ ok: false, outputs: {}, error: 'usage: node tools/make-favicon.mjs <build-dir>' });
@@ -95,7 +135,6 @@ function main() {
   }
   try {
     const bin = findBin();
-    if (!bin) throw new Error('ImageMagick not found — need `magick` (v7) or `convert` (v6) on PATH');
 
     const ctx = readCtx(buildDir);
     const hero = resolveHero(buildDir, ctx);
@@ -104,23 +143,28 @@ function main() {
     const assets = path.join(buildDir, 'assets');
     fs.mkdirSync(assets, { recursive: true });
 
-    // Standard square favicons — center-square crop of the hero so the icon keeps the hero's identity.
-    for (const n of ICON_SIZES) {
-      const out = path.join(assets, `favicon-${n}.png`);
-      magick(bin, [hero, '-resize', `${n}x${n}^`, '-gravity', 'center', '-extent', `${n}x${n}`, '-strip', out]);
+    if (bin) {
+      // Standard square favicons — center-square crop of the hero so the icon keeps the hero's identity.
+      for (const n of ICON_SIZES) {
+        const out = path.join(assets, `favicon-${n}.png`);
+        magick(bin, [hero, '-resize', `${n}x${n}^`, '-gravity', 'center', '-extent', `${n}x${n}`, '-strip', out]);
+      }
+
+      // apple-touch-icon — 180×180, NO alpha (iOS masks/composites it itself).
+      const apple = path.join(assets, 'apple-touch-icon.png');
+      magick(bin, [hero, '-resize', '180x180^', '-gravity', 'center', '-extent', '180x180',
+        '-background', bg, '-alpha', 'remove', '-alpha', 'off', '-strip', apple]);
+
+      // favicon.ico — multi-resolution (48 base + 16 + 32) from a single hero crop.
+      const ico = path.join(assets, 'favicon.ico');
+      magick(bin, [hero, '-resize', '48x48^', '-gravity', 'center', '-extent', '48x48',
+        '(', '-clone', '0', '-resize', '16x16', ')',
+        '(', '-clone', '0', '-resize', '32x32', ')',
+        ico]);
+    } else {
+      log('ImageMagick not found; using sharp fallback');
+      await sharpFallback(hero, assets, bg);
     }
-
-    // apple-touch-icon — 180×180, NO alpha (iOS masks/composites it itself).
-    const apple = path.join(assets, 'apple-touch-icon.png');
-    magick(bin, [hero, '-resize', '180x180^', '-gravity', 'center', '-extent', '180x180',
-      '-background', bg, '-alpha', 'remove', '-alpha', 'off', '-strip', apple]);
-
-    // favicon.ico — multi-resolution (48 base + 16 + 32) from a single hero crop.
-    const ico = path.join(assets, 'favicon.ico');
-    magick(bin, [hero, '-resize', '48x48^', '-gravity', 'center', '-extent', '48x48',
-      '(', '-clone', '0', '-resize', '16x16', ')',
-      '(', '-clone', '0', '-resize', '32x32', ')',
-      ico]);
 
     const set = [...ICON_SIZES.map((n) => `favicon-${n}.png`), 'favicon.ico'];
     const allFiles = [...set, 'apple-touch-icon.png'];

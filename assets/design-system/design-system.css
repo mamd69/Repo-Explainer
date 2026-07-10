@@ -695,8 +695,8 @@ footer .fine { margin-top: var(--space-l); padding-top: var(--space-m); border-t
    NON-NEGOTIABLE: every page the recipe builds ends with this exact component.
    It is two lines, always, in this order:
 
-     line 1  "Built by Stuart Kerr at ISOvision.ai"
-              — "ISOvision.ai" links to  https://isovision.ai
+     line 1  "Built by Mark Allen using Stuart Kerr's Repo-explainer"
+              — plain-text credit, no link (updated 2026-07-08)
      line 2  CTA "Want an explainer for your own repo? Create one →"
               — links to  https://repoexplainer.isovision.ai   (placeholder
                 landing URL — swap when the real landing page ships)
@@ -712,8 +712,8 @@ footer .fine { margin-top: var(--space-l); padding-top: var(--space-m); border-t
      <footer class="explainer-footer" role="contentinfo">
        <div class="wrap explainer-footer-inner">
          <p class="ef-credit">
-           Built by <strong>Stuart Kerr</strong> at
-           <a href="https://isovision.ai" rel="author">ISOvision.ai</a>
+           Built by <strong>Mark Allen</strong> using
+           <strong>Stuart Kerr's Repo-explainer</strong>
          </p>
          <a class="ef-cta" href="https://repoexplainer.isovision.ai">
            <span class="ef-cta-lead">Want an explainer for your own repo?</span>

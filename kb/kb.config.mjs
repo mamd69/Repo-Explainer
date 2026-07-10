@@ -16,6 +16,235 @@ const componentWord = ['crate', 'package', 'module', 'component'];
 
 /** @type {Record<string, object>} keyed by target slug. */
 export const targets = {
+  "carenavigator": {
+    "slug": "carenavigator",
+    "metaName": "CareNavigator",
+    "embed": {
+      "model": "Xenova/bge-small-en-v1.5",
+      "dim": 384,
+      "pooling": "mean",
+      "queryPrefix": "Represent this sentence for searching relevant passages: ",
+      "rankScale": 0.6,
+      "rvfSuffix": ".rvf"
+    },
+    "productNames": [
+      "CareNavigator",
+      "Care Navigator",
+      "carenavigator"
+    ],
+    "repoDir": "/Users/markallen/Projects/Repo-Explainer/explainer-builds/carenavigator/repo",
+    "scopeExclude": [
+      "node_modules",
+      "dist",
+      "target",
+      ".git",
+      "coverage",
+      "pkg",
+      ".next",
+      "__pycache__",
+      ".venv",
+      "venv",
+      ".claude-flow",
+      ".swarm"
+    ],
+    "codeExt": [
+      ".ts",
+      ".js",
+      ".mjs",
+      ".py",
+      ".sh",
+      ".toml",
+      ".yaml",
+      ".yml",
+      ".json",
+      ".sql"
+    ],
+    "fullTextExt": [
+      ".md",
+      ".mdx",
+      ".txt",
+      ".rst"
+    ],
+    "templateExt": [],
+    "componentRoots": [
+      "src",
+      "scripts",
+      "docs",
+      "tests",
+      "data",
+      "context-portfolio"
+    ],
+    "componentWord": [
+      "crate",
+      "package",
+      "module",
+      "component",
+      "service",
+      "controller",
+      "script"
+    ],
+    "include": [
+      {
+        "rule": "mdSweepFullText",
+        "roots": [
+          "docs",
+          "context-portfolio"
+        ]
+      },
+      {
+        "rule": "literalFiles",
+        "files": [
+          "README.md",
+          "CLAUDE.md",
+          "package.json",
+          "package-lock.json",
+          "nest-cli.json",
+          "jest.config.ts",
+          "tsconfig.json",
+          "tsconfig.build.json"
+        ]
+      },
+      {
+        "rule": "sourceBodies",
+        "roots": [
+          "src",
+          "scripts",
+          "tests"
+        ],
+        "ext": [
+          ".ts",
+          ".js",
+          ".mjs",
+          ".py",
+          ".sh",
+          ".toml",
+          ".yaml",
+          ".yml",
+          ".json",
+          ".sql"
+        ]
+      }
+    ]
+  },
+  "sona-trader": {
+    "slug": "sona-trader",
+    "metaName": "SONA-Trader",
+    "embed": {
+      "model": "Xenova/bge-small-en-v1.5",
+      "dim": 384,
+      "pooling": "mean",
+      "queryPrefix": "Represent this sentence for searching relevant passages: ",
+      "rankScale": 0.6,
+      "rvfSuffix": ".rvf"
+    },
+    "productNames": [
+      "SONA-Trader",
+      "SONA Trader",
+      "sona-trader"
+    ],
+    "repoDir": "/Users/markallen/Projects/Repo-Explainer/explainer-builds/sona-trader/repo",
+    "scopeExclude": [
+      "node_modules",
+      "dist",
+      "target",
+      ".git",
+      "coverage",
+      "pkg",
+      ".next",
+      "__pycache__",
+      ".venv",
+      "venv",
+      ".claude-flow"
+    ],
+    "codeExt": [
+      ".rs",
+      ".ts",
+      ".js",
+      ".mjs",
+      ".py",
+      ".sh",
+      ".toml",
+      ".yaml",
+      ".yml",
+      ".json",
+      ".sql"
+    ],
+    "fullTextExt": [
+      ".md",
+      ".mdx",
+      ".txt",
+      ".rst"
+    ],
+    "templateExt": [],
+    "componentRoots": [
+      "crates",
+      "apps",
+      "xtasks",
+      "scripts",
+      "config",
+      "migrations",
+      "tests"
+    ],
+    "componentWord": [
+      "crate",
+      "package",
+      "module",
+      "component",
+      "adapter",
+      "service"
+    ],
+    "include": [
+      {
+        "rule": "mdSweepFullText",
+        "roots": [
+          "docs/architecture-brief",
+          "docs/adr",
+          "docs/ddd",
+          "docs/implementation-guide",
+          "docs/operating",
+          "docs/runbooks"
+        ]
+      },
+      {
+        "rule": "literalFiles",
+        "files": [
+          "README.md",
+          "CLAUDE.md",
+          "Cargo.toml",
+          "Cargo.lock",
+          "Justfile",
+          "Makefile",
+          "Dockerfile",
+          "docker-compose.yml"
+        ]
+      },
+      {
+        "rule": "sourceBodies",
+        "roots": [
+          "crates",
+          "apps",
+          "xtasks",
+          "scripts",
+          "config",
+          "migrations",
+          "tests"
+        ],
+        "ext": [
+          ".rs",
+          ".ts",
+          ".js",
+          ".mjs",
+          ".py",
+          ".sh",
+          ".toml",
+          ".yaml",
+          ".yml",
+          ".json",
+          ".sql"
+        ]
+      }
+    ]
+  },
   "AgentBBS": {
     "slug": "AgentBBS",
     "metaName": "AgentBBS",

@@ -305,7 +305,7 @@ parallel.
   `SoftwareApplication`/`SoftwareSourceCode`, favicon links, OG + Twitter
   `summary_large_image` pointing at the S5 card), emits root-level **`sitemap.xml`,
   `robots.txt`, and `llms.txt`**, inlines the primer in the download section, and
-  injects the **mandatory ISOvision attribution + CTA footer verbatim** (see below).
+  injects the **mandatory attribution + CTA footer verbatim** (see below).
   **No string markers** (INV-10).
 - **Do (b) — build the AI pack:** `node tools/make-pack.mjs <build-dir>`. This wraps
   `kb/make-dropin.mjs` via its **`--no-studio`** variant (studio-less first — the one
@@ -323,13 +323,14 @@ parallel.
   `sitemap.xml` + `robots.txt` + `llms.txt` all present + well-formed) — or the
   station **stops loud**. The AI pack is a hard deliverable (INV-07).
 
-> **The ISOvision footer is mandatory on EVERY explainer.** `assemble-page` injects
-> it verbatim (design-system §16b). Two lines, always, in order: (1) "Built by
-> **Stuart Kerr** at **ISOvision.ai**" (`ISOvision.ai` → `https://isovision.ai`);
+> **The attribution footer is mandatory on EVERY explainer.** `assemble-page` injects
+> it verbatim (design-system §16b). Two lines, always, in order: (1) the credit "Built by
+> **Mark Allen** using **Stuart Kerr's Repo-explainer**" (plain text, no link);
 > (2) the CTA "Want an explainer for your own repo? **Create one →**" →
 > `https://repoexplainer.isovision.ai`. Semantic `<footer role="contentinfo">`,
 > real `<a>` links, on-brand tokens, AA contrast, responsive. If it is missing, the
-> page is not done.
+> page is not done. **Do NOT "restore" any older ISOvision credit line: the wording
+> above is the current, intended one (changed 2026-07-08).**
 
 ### Station 7 — QUALITY GATE ⟲ (the completion criterion — judged on real pixels)
 - **Do:** `node tools/quality-grade.mjs <build-dir>`. It renders the **assembled
@@ -466,8 +467,8 @@ in its `BuildContext` slot.
 - **INV-21 Source-identity** — the explainer describes the exact submitted repo; an
   inaccessible repo stops the build loudly with an actionable message. Never a substitute,
   never a lookalike, never content reconstructed from search results or a remote README.
-- **Mandatory ISOvision footer** — the credit + "create one" CTA footer ships on
-  every page, verbatim.
+- **Mandatory attribution footer** — the "Built by Mark Allen using Stuart Kerr's
+  Repo-explainer" credit + "create one" CTA footer ships on every page, verbatim.
 
 **"Done" = real screenshots; on both devices mean ≥ 90, min axis ≥ 85, and all six operator questions
 YES (reported as a normalized 95); the two pre-ship eyes agree; the page is live; and the AI pack ships.

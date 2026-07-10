@@ -106,7 +106,42 @@ function mergeSocialCard(buildDir, slot) {
   fs.writeFileSync(bj, JSON.stringify(ctx, null, 2) + '\n');
 }
 
-function main() {
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function wrapWords(text, maxChars) {
+  const out = [];
+  let cur = '';
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    if (!cur) cur = word;
+    else if (cur.length + 1 + word.length <= maxChars) cur += ` ${word}`;
+    else { out.push(cur); cur = word; }
+  }
+  if (cur) out.push(cur);
+  return out.slice(0, 4);
+}
+
+async function sharpFallback({ hero, out, repoName, tagline, base, accent, textColor }) {
+  const { default: sharp } = await import('sharp');
+  const rgb = hexToRgb(base);
+  const scrimSvg = rgb
+    ? `<svg width="${CARD_W}" height="${CARD_H}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)"/><stop offset="0.55" stop-color="rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.5)"/><stop offset="1" stop-color="rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.95)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`
+    : `<svg width="${CARD_W}" height="${CARD_H}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="${xmlEsc(base)}" opacity="0.75"/></svg>`;
+  const lines = wrapWords(tagline, 31);
+  const lineHeight = 66;
+  const startY = CARD_H - 92 - (lines.length - 1) * lineHeight;
+  const text = lines.map((line, i) => `<text x="${PAD}" y="${startY + i * lineHeight}" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="800" fill="${xmlEsc(textColor)}">${xmlEsc(line)}</text>`).join('');
+  const kicker = repoName ? `<text x="${PAD}" y="86" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="${xmlEsc(accent)}">${xmlEsc(repoName)}</text>` : '';
+  const overlay = `<svg width="${CARD_W}" height="${CARD_H}" xmlns="http://www.w3.org/2000/svg">${kicker}${text}</svg>`;
+  await sharp(hero)
+    .resize(CARD_W, CARD_H, { fit: 'cover', position: 'centre' })
+    .composite([
+      { input: Buffer.from(scrimSvg) },
+      { input: Buffer.from(overlay) },
+    ])
+    .png()
+    .toFile(out);
+}
+
+async function main() {
   const buildDir = process.argv[2];
   if (!buildDir) {
     emit({ ok: false, outputs: {}, error: 'usage: node tools/make-social-card.mjs <build-dir>' });
@@ -116,7 +151,6 @@ function main() {
   let stage = null;
   try {
     const bin = findBin();
-    if (!bin) throw new Error('ImageMagick not found — need `magick` (v7) or `convert` (v6) on PATH');
 
     const ctx = readCtx(buildDir);
     const hero = resolveHero(buildDir, ctx);
@@ -153,31 +187,37 @@ function main() {
     const tagImg = path.join(stage, 'tag.png');
     const out = path.join(assets, 'social-card.png');
 
-    // 1) Hero full-bleed cover + scrim, with the repo-name kicker baked into the top-left.
-    const baseArgs = [hero, '-resize', `${CARD_W}x${CARD_H}^`, '-gravity', 'center', '-extent', `${CARD_W}x${CARD_H}`,
-      '(', '-size', `${CARD_W}x${CARD_H}`, scrim, ')', '-composite'];
-    if (repoName) {
-      baseArgs.push('-gravity', 'NorthWest', '-fill', accent);
-      if (font) baseArgs.push('-font', font);
-      baseArgs.push('-pointsize', '34', '-annotate', `+${PAD}+54`, repoName);
+    if (bin) {
+      // 1) Hero full-bleed cover + scrim, with the repo-name kicker baked into the top-left.
+      const baseArgs = [hero, '-resize', `${CARD_W}x${CARD_H}^`, '-gravity', 'center', '-extent', `${CARD_W}x${CARD_H}`,
+        '(', '-size', `${CARD_W}x${CARD_H}`, scrim, ')', '-composite'];
+      if (repoName) {
+        baseArgs.push('-gravity', 'NorthWest', '-fill', accent);
+        if (font) baseArgs.push('-font', font);
+        baseArgs.push('-pointsize', '34', '-annotate', `+${PAD}+54`, repoName);
+      }
+      baseArgs.push(baseImg);
+      magick(bin, baseArgs);
+
+      // 2) The tagline as a wrapped caption layer (auto-wrapped at the text column width).
+      const tagArgs = ['-background', 'none', '-fill', textColor];
+      if (font) tagArgs.push('-font', font);
+      tagArgs.push('-size', `${CARD_W - PAD * 2}x`, '-gravity', 'West', '-pointsize', '58', `caption:${tagline}`, tagImg);
+      magick(bin, tagArgs);
+
+      // 3) Composite the tagline into the lower-left and write the final card.
+      magick(bin, [baseImg, tagImg, '-gravity', 'SouthWest', '-geometry', `+${PAD}+72`, '-composite', out]);
+    } else {
+      log('ImageMagick not found; using sharp fallback');
+      await sharpFallback({ hero, out, repoName, tagline, base, accent, textColor });
     }
-    baseArgs.push(baseImg);
-    magick(bin, baseArgs);
-
-    // 2) The tagline as a wrapped caption layer (auto-wrapped at the text column width).
-    const tagArgs = ['-background', 'none', '-fill', textColor];
-    if (font) tagArgs.push('-font', font);
-    tagArgs.push('-size', `${CARD_W - PAD * 2}x`, '-gravity', 'West', '-pointsize', '58', `caption:${tagline}`, tagImg);
-    magick(bin, tagArgs);
-
-    // 3) Composite the tagline into the lower-left and write the final card.
-    magick(bin, [baseImg, tagImg, '-gravity', 'SouthWest', '-geometry', `+${PAD}+72`, '-composite', out]);
 
     if (!fs.existsSync(out) || fs.statSync(out).size === 0) throw new Error(`social card not written: ${out}`);
     // `magick identify …` (v7) vs the standalone `identify` (v6).
-    const dims = (bin === 'magick'
+    const dims = bin ? (bin === 'magick'
       ? execFileSync(bin, ['identify', '-format', '%wx%h', out], { stdio: ['ignore', 'pipe', 'pipe'] })
-      : execFileSync('identify', ['-format', '%wx%h', out], { stdio: ['ignore', 'pipe', 'pipe'] })).toString().trim();
+      : execFileSync('identify', ['-format', '%wx%h', out], { stdio: ['ignore', 'pipe', 'pipe'] })).toString().trim()
+      : `${(await (await import('sharp')).default(out).metadata()).width}x${(await (await import('sharp')).default(out).metadata()).height}`;
     if (dims !== `${CARD_W}x${CARD_H}`) throw new Error(`social card is ${dims}, expected ${CARD_W}x${CARD_H}`);
 
     const slot = { px: `${CARD_W}x${CARD_H}`, file: out, tagline };
